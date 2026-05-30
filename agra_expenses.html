@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AGRA — Διαχείριση Εξόδων</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0d0b;
+    --surface: #161510;
+    --card: #1c1a14;
+    --border: #2e2b1e;
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --red: #e05252;
+    --green: #5cb87a;
+    --amber: #e8943a;
+    --text: #f0ead8;
+    --muted: #8a8270;
+    --pending-bg: rgba(232,148,58,0.08);
+    --pending-border: rgba(232,148,58,0.3);
+    --paid-bg: rgba(92,184,122,0.07);
+    --paid-border: rgba(92,184,122,0.25);
+    --locked-bg: rgba(201,168,76,0.07);
+    --locked-border: rgba(201,168,76,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(14,13,11,0.95);
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--muted); font-size: 12px; letter-spacing: 3px; display: block; font-family: 'DM Mono', monospace; font-weight: 300; }
+  .header-meta {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+  }
+  .header-meta strong { color: var(--gold-light); font-size: 13px; display: block; }
+
+  /* MAIN */
+  main { padding: 40px; max-width: 1400px; margin: 0 auto; }
+
+  /* SUMMARY CARDS */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 48px;
+  }
+  .summary-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .summary-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .summary-card.total::before { background: var(--gold); }
+  .summary-card.pending::before { background: var(--amber); }
+  .summary-card.paid::before { background: var(--green); }
+  .summary-card.locked::before { background: var(--muted); }
+
+  .summary-card:hover { border-color: var(--gold); }
+  .card-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .card-amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .summary-card.total .card-amount { color: var(--gold-light); }
+  .summary-card.pending .card-amount { color: var(--amber); }
+  .summary-card.paid .card-amount { color: var(--green); }
+  .summary-card.locked .card-amount { color: var(--text); }
+  .card-count {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* SECTIONS */
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .section-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 24px;
+    letter-spacing: 1px;
+  }
+
+  /* ALERT SECTION */
+  .alert-section {
+    margin-bottom: 48px;
+  }
+  .alert-header {
+    background: rgba(224,82,82,0.08);
+    border: 1px solid rgba(224,82,82,0.25);
+    border-left: 3px solid var(--red);
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .alert-header-left { display: flex; align-items: center; gap: 10px; }
+  .alert-icon { font-size: 16px; }
+  .alert-text { font-size: 12px; color: var(--text); font-family: 'DM Mono', monospace; letter-spacing: 1px; }
+  .alert-text strong { color: var(--red); }
+  .alert-total-badge {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .pending-suppliers-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border: 1px solid rgba(224,82,82,0.2);
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    overflow: hidden;
+  }
+  .supplier-pending-card {
+    padding: 16px 18px;
+    border-right: 1px solid rgba(224,82,82,0.15);
+    background: rgba(224,82,82,0.04);
+    transition: background 0.15s;
+  }
+  .supplier-pending-card:last-child { border-right: none; }
+  .supplier-pending-card:hover { background: rgba(224,82,82,0.09); }
+  .sp-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .sp-amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--amber);
+    margin-bottom: 6px;
+  }
+  .sp-invoice {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 8px;
+  }
+  .sp-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--gold);
+    text-decoration: none;
+    border: 1px solid rgba(201,168,76,0.3);
+    padding: 3px 8px;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .sp-link:hover { background: rgba(201,168,76,0.1); border-color: var(--gold); color: var(--gold-light); }
+  .sp-link-none {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--border);
+    letter-spacing: 1px;
+  }
+  .sp-date {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    opacity: 0.7;
+  }
+
+  /* CATEGORIES GRID */
+  .categories-section { margin-bottom: 48px; }
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .cat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .cat-card:hover {
+    border-color: var(--gold);
+    transform: translateY(-2px);
+  }
+  .cat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .cat-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .cat-icon { font-size: 18px; }
+  .cat-total {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 14px;
+  }
+  .cat-bar-bg {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .cat-bar-fill {
+    height: 100%;
+    background: var(--gold);
+    border-radius: 2px;
+    transition: width 0.8s ease;
+  }
+  .cat-stats {
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+  }
+  .cat-stat { color: var(--muted); }
+  .cat-stat .val { font-weight: 500; }
+  .cat-stat .val.pending { color: var(--amber); }
+  .cat-stat .val.paid { color: var(--green); }
+  .cat-stat .val.locked { color: var(--muted); }
+
+  /* PENDING SECTION — highlighted */
+  .pending-section {
+    margin-bottom: 48px;
+  }
+  .pending-grid {
+    display: grid;
+    gap: 10px;
+  }
+  .expense-row {
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr 120px 100px;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 20px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .expense-row.header-row {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    background: transparent !important;
+    border: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .expense-row.pending-row {
+    background: var(--pending-bg);
+    border-color: var(--pending-border);
+  }
+  .expense-row.pending-row:hover { border-color: var(--amber); }
+  .expense-row.paid-row {
+    background: var(--paid-bg);
+    border-color: var(--paid-border);
+    opacity: 0.75;
+  }
+  .expense-row.locked-row {
+    background: var(--locked-bg);
+    border-color: var(--locked-border);
+    opacity: 0.7;
+  }
+
+  .date-cell { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .desc-cell { font-weight: 400; }
+  .supplier-cell { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+  .amount-cell {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: right;
+  }
+  .amount-cell.pending { color: var(--amber); }
+  .amount-cell.paid { color: var(--green); }
+  .amount-cell.locked { color: var(--text); }
+  .badge {
+    padding: 3px 10px;
+    border-radius: 2px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    font-weight: 500;
+  }
+  .badge.pending { background: rgba(232,148,58,0.15); color: var(--amber); border: 1px solid rgba(232,148,58,0.3); }
+  .badge.paid { background: rgba(92,184,122,0.12); color: var(--green); border: 1px solid rgba(92,184,122,0.25); }
+  .badge.locked { background: rgba(138,130,112,0.12); color: var(--muted); border: 1px solid rgba(138,130,112,0.25); }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+  .tab-btn {
+    padding: 10px 20px 12px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* FILTER */
+  .filters {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-btn {
+    padding: 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-btn.active, .filter-btn:hover { background: var(--card); border-color: var(--gold); color: var(--gold); }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  .footer-total {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    color: var(--gold-light);
+  }
+  .footer-total span { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); margin-right: 8px; }
+
+  /* Animate in */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .summary-card { animation: fadeUp 0.4s ease both; }
+  .summary-card:nth-child(1) { animation-delay: 0.05s; }
+  .summary-card:nth-child(2) { animation-delay: 0.1s; }
+  .summary-card:nth-child(3) { animation-delay: 0.15s; }
+  .summary-card:nth-child(4) { animation-delay: 0.2s; }
+  .cat-card { animation: fadeUp 0.4s ease both; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  @media (max-width: 900px) {
+    main { padding: 20px; }
+    header { padding: 16px 20px; }
+    .summary-grid { grid-template-columns: 1fr 1fr; }
+    .cat-grid { grid-template-columns: 1fr; }
+    .expense-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .expense-row.header-row { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">AGRA<span>Restaurant — Finance</span></div>
+  <div class="header-meta">
+    <strong id="current-date"></strong>
+    <span>Μάιος 2026</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- SUMMARY CARDS -->
+  <div class="summary-grid">
+    <div class="summary-card total">
+      <div class="card-label">Σύνολο Εξόδων</div>
+      <div class="card-amount" id="total-amount">€0</div>
+      <div class="card-count" id="total-count">— εγγραφές</div>
+    </div>
+    <div class="summary-card pending">
+      <div class="card-label">⚠ Εκκρεμεί</div>
+      <div class="card-amount" id="pending-amount">€0</div>
+      <div class="card-count" id="pending-count">— εγγραφές</div>
+    </div>
+    <div class="summary-card paid">
+      <div class="card-label">✓ Πληρωμένο</div>
+      <div class="card-amount" id="paid-amount">€0</div>
+      <div class="card-count" id="paid-count">— εγγραφές</div>
+    </div>
+    <div class="summary-card locked">
+      <div class="card-label">⌛ Κλειδωμένο</div>
+      <div class="card-amount" id="locked-amount">€0</div>
+      <div class="card-count" id="locked-count">— εγγραφές</div>
+    </div>
+  </div>
+
+  <!-- ALERT SECTION -->
+  <div class="alert-section">
+    <div class="alert-header">
+      <div class="alert-header-left">
+        <div class="alert-icon">⚠️</div>
+        <div class="alert-text">ΕΚΚΡΕΜΕΙΣ ΠΛΗΡΩΜΕΣ — <strong id="alert-count">0</strong> ΠΡΟΜΗΘΕΥΤΕΣ</div>
+      </div>
+      <div class="alert-total-badge" id="alert-amount">€0</div>
+    </div>
+    <div class="pending-suppliers-grid" id="pending-suppliers-grid"></div>
+  </div>
+
+  <!-- CATEGORIES -->
+  <div class="categories-section">
+    <div class="section-title">Κατηγορίες Εξόδων</div>
+    <div class="section-sub">BREAKDOWN · ΜΗΝΙΑΙΑ ΕΠΙΣΚΟΠΗΣΗ</div>
+    <div class="cat-grid" id="cat-grid"></div>
+  </div>
+
+  <!-- EXPENSES TABLE -->
+  <div>
+    <div class="section-title">Αναλυτικές Εγγραφές</div>
+    <div class="section-sub">ΟΛΕΣ ΟΙ ΚΙΝΗΣΕΙΣ · ΦΙΛΤΡΑΡΙΣΜΑ ΑΝΑ ΚΑΤΑΣΤΑΣΗ</div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('all', this)">Όλα</button>
+      <button class="tab-btn" onclick="switchTab('pending', this)">Εκκρεμή</button>
+      <button class="tab-btn" onclick="switchTab('paid', this)">Πληρωμένα</button>
+      <button class="tab-btn" onclick="switchTab('locked', this)">Κλειδωμένα</button>
+    </div>
+
+    <div class="filters" id="cat-filters"></div>
+
+    <div id="table-all" class="tab-content active">
+      <div class="expense-row header-row">
+        <div>Ημερομηνία</div>
+        <div>Κατηγορία / Περιγραφή</div>
+        <div>Προμηθευτής</div>
+        <div>Ποσό</div>
+        <div>Κατάσταση</div>
+      </div>
+      <div id="rows-all" class="pending-grid"></div>
+    </div>
+    <div id="table-pending" class="tab-content">
+      <div class="expense-row header-row">
+        <div>Ημερομηνία</div>
+        <div>Κατηγορία / Περιγραφή</div>
+        <div>Προμηθευτής</div>
+        <div>Ποσό</div>
+        <div>Κατάσταση</div>
+      </div>
+      <div id="rows-pending" class="pending-grid"></div>
+    </div>
+    <div id="table-paid" class="tab-content">
+      <div class="expense-row header-row">
+        <div>Ημερομηνία</div>
+        <div>Κατηγορία / Περιγραφή</div>
+        <div>Προμηθευτής</div>
+        <div>Ποσό</div>
+        <div>Κατάσταση</div>
+      </div>
+      <div id="rows-paid" class="pending-grid"></div>
+    </div>
+    <div id="table-locked" class="tab-content">
+      <div class="expense-row header-row">
+        <div>Ημερομηνία</div>
+        <div>Κατηγορία / Περιγραφή</div>
+        <div>Προμηθευτής</div>
+        <div>Ποσό</div>
+        <div>Κατάσταση</div>
+      </div>
+      <div id="rows-locked" class="pending-grid"></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div>AGRA Restaurant · Διαχείριση Εξόδων · Μάιος 2026</div>
+  <div class="footer-total"><span>ΣΥΝΟΛΟ</span><span id="footer-total">€0</span></div>
+</footer>
+
+<script>
+  // DATA from Excel
+  const expenses = [
+    { date: '2026-05-26', category: 'Προμηθευτές', desc: 'ΠΛΗΡΩΜΕΝΟ', invoice: 'Tsaknakis 26-05-2026', amount: 248.02, supplier: 'TSAKNAKIS', status: 'ΠΛΗΡΩΜΕΝΟ' },
+    { date: '2026-05-27', category: 'Προμηθευτές', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'COOK', amount: 350.00, supplier: 'MARIOS', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-04-30', category: 'Προμηθευτές', desc: 'ΕΚΚΡΕΜΕΙ', invoice: '27-05-2026.kyvos210.80', amount: 210.80, supplier: 'KYVOS', status: 'ΕΚΚΡΕΜΕΙ' },
+    { date: '2026-04-30', category: 'ΕΝΟΙΚΙΟ', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 7500.00, supplier: '—', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-04-30', category: 'Προμηθευτές', desc: 'ΕΚΚΡΕΜΕΙ', invoice: '27-05-2026.mindf316.40', amount: 316.40, supplier: 'MINDFUL', status: 'ΕΚΚΡΕΜΕΙ' },
+    { date: '2026-04-30', category: 'Προμηθευτές', desc: 'ΠΛΗΡΩΜΕΝΟ', invoice: '27-05-2026.TSAKN', amount: 87.35, supplier: 'TSAKNAKIS', status: 'ΠΛΗΡΩΜΕΝΟ' },
+    { date: '2026-04-30', category: 'Προμηθευτές', desc: 'ΕΚΚΡΕΜΕΙ', invoice: 'ZAXARES/FROUTA', amount: 206.00, supplier: 'MARIOS', status: 'ΕΚΚΡΕΜΕΙ' },
+    { date: '2026-05-01', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 2400.00, supplier: 'GIORGOS', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-01', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 1500.00, supplier: 'ZISIS', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-01', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 1500.00, supplier: 'THANASIS', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-01', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 2100.00, supplier: 'ΜΑΓΕΙΡΑΣ', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-01', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 900.00, supplier: 'HUSEIN', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-01', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 700.00, supplier: 'LEO', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-22', category: 'Μισθοδοσία', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 2400.00, supplier: 'ΙΚΑ', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-26', category: 'ΔΕΗ', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 1500.00, supplier: 'ΡΕΥΜΑ', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-27', category: 'ΔΙΑΜΟΝΗ', desc: 'ΚΛΕΙΔΩΜΕΝΟ', invoice: 'JUNE', amount: 400.00, supplier: '—', status: 'ΚΛΕΙΔΩΜΕΝΟ' },
+    { date: '2026-05-28', category: 'Προμηθευτές', desc: 'ΠΛΗΡΩΜΕΝΟ', invoice: '28-05-2026.BENITO', amount: 1547.70, supplier: 'BENITO', status: 'ΠΛΗΡΩΜΕΝΟ' },
+    { date: '2026-05-29', category: 'Προμηθευτές', desc: 'ΕΚΚΡΕΜΕΙ', invoice: '29-05-2026.MINDFUL72.32', amount: 72.32, supplier: 'MINDFUL', status: 'ΕΚΚΡΕΜΕΙ' },
+    { date: '2026-05-29', category: 'Προμηθευτές', desc: 'ΕΚΚΡΕΜΕΙ', invoice: '29-05-2026.WESUD1688.63(1)', amount: 1688.63, supplier: 'WESUD', status: 'ΕΚΚΡΕΜΕΙ' },
+    { date: '2026-05-30', category: 'ΕΞΟΠΛΙΣΜΟΣ', desc: 'ΠΛΗΡΩΜΕΝΟ', invoice: '30-05-2026.SERVITORA', amount: 148.00, supplier: 'SERVITORA', status: 'ΠΛΗΡΩΜΕΝΟ' },
+    { date: '2026-05-30', category: 'ΕΞΟΠΛΙΣΜΟΣ', desc: 'ΠΛΗΡΩΜΕΝΟ', invoice: '30-05-2026.SERVITORA', amount: 496.00, supplier: 'SERVITORA', status: 'ΠΛΗΡΩΜΕΝΟ' },
+  ];
+
+  const categoryIcons = {
+    'Προμηθευτές': '🧾',
+    'Μισθοδοσία': '👥',
+    'ΕΝΟΙΚΙΟ': '🏠',
+    'ΔΕΗ': '⚡',
+    'ΔΙΑΜΟΝΗ': '🛏',
+    'ΕΞΟΠΛΙΣΜΟΣ': '🔧',
+  };
+
+  const statusMap = {
+    'ΕΚΚΡΕΜΕΙ': 'pending',
+    'ΠΛΗΡΩΜΕΝΟ': 'paid',
+    'ΚΛΕΙΔΩΜΕΝΟ': 'locked',
+  };
+
+  // CALCULATIONS
+  const total = expenses.reduce((s, e) => s + e.amount, 0);
+  const pending = expenses.filter(e => e.status === 'ΕΚΚΡΕΜΕΙ');
+  const paid = expenses.filter(e => e.status === 'ΠΛΗΡΩΜΕΝΟ');
+  const locked = expenses.filter(e => e.status === 'ΚΛΕΙΔΩΜΕΝΟ');
+
+  const fmt = v => '€' + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  // FILL SUMMARY
+  document.getElementById('total-amount').textContent = fmt(total);
+  document.getElementById('total-count').textContent = expenses.length + ' εγγραφές';
+  document.getElementById('pending-amount').textContent = fmt(pending.reduce((s,e)=>s+e.amount,0));
+  document.getElementById('pending-count').textContent = pending.length + ' εγγραφές';
+  document.getElementById('paid-amount').textContent = fmt(paid.reduce((s,e)=>s+e.amount,0));
+  document.getElementById('paid-count').textContent = paid.length + ' εγγραφές';
+  document.getElementById('locked-amount').textContent = fmt(locked.reduce((s,e)=>s+e.amount,0));
+  document.getElementById('locked-count').textContent = locked.length + ' εγγραφές';
+  document.getElementById('footer-total').textContent = fmt(total);
+
+  // ALERT — pending suppliers
+  const pendingTotal = pending.reduce((s,e)=>s+e.amount,0);
+  document.getElementById('alert-amount').textContent = fmt(pendingTotal);
+  document.getElementById('alert-count').textContent = pending.length;
+
+  // Build supplier cards
+  const suppGrid = document.getElementById('pending-suppliers-grid');
+  pending.forEach(e => {
+    // Try to build a Google Drive search link from invoice string
+    const inv = e.invoice || '';
+    // Check if invoice looks like a real filename/code
+    const hasInvoice = inv && inv !== '—' && !inv.startsWith('ZAXARES');
+    const driveSearch = hasInvoice
+      ? `https://drive.google.com/drive/search?q=${encodeURIComponent(inv)}`
+      : null;
+
+    suppGrid.innerHTML += `
+      <div class="supplier-pending-card">
+        <div class="sp-name">${e.supplier}</div>
+        <div class="sp-amount">${fmt(e.amount)}</div>
+        <div class="sp-date">${e.date}</div>
+        <div class="sp-invoice" title="${inv}">${inv || '—'}</div>
+        ${driveSearch
+          ? `<a class="sp-link" href="${driveSearch}" target="_blank">🔗 Τιμολόγιο</a>`
+          : `<span class="sp-link-none">χωρίς link</span>`
+        }
+      </div>`;
+  });
+
+  // CATEGORIES
+  const cats = {};
+  expenses.forEach(e => {
+    if (!cats[e.category]) cats[e.category] = { total: 0, pending: 0, paid: 0, locked: 0 };
+    cats[e.category].total += e.amount;
+    if (e.status === 'ΕΚΚΡΕΜΕΙ') cats[e.category].pending += e.amount;
+    if (e.status === 'ΠΛΗΡΩΜΕΝΟ') cats[e.category].paid += e.amount;
+    if (e.status === 'ΚΛΕΙΔΩΜΕΝΟ') cats[e.category].locked += e.amount;
+  });
+
+  const maxCat = Math.max(...Object.values(cats).map(c => c.total));
+  const catGrid = document.getElementById('cat-grid');
+  Object.entries(cats).sort((a,b) => b[1].total - a[1].total).forEach(([name, data], i) => {
+    const pct = (data.total / maxCat * 100).toFixed(1);
+    catGrid.innerHTML += `
+      <div class="cat-card" style="animation-delay:${i*0.06}s" onclick="filterCat('${name}')">
+        <div class="cat-header">
+          <div class="cat-name">${name}</div>
+          <div class="cat-icon">${categoryIcons[name] || '📋'}</div>
+        </div>
+        <div class="cat-total">${fmt(data.total)}</div>
+        <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+        <div class="cat-stats">
+          ${data.pending > 0 ? `<div class="cat-stat">Εκκρεμεί <span class="val pending">${fmt(data.pending)}</span></div>` : ''}
+          ${data.paid > 0 ? `<div class="cat-stat">Πληρωμένο <span class="val paid">${fmt(data.paid)}</span></div>` : ''}
+          ${data.locked > 0 ? `<div class="cat-stat">Κλειδ. <span class="val locked">${fmt(data.locked)}</span></div>` : ''}
+        </div>
+      </div>`;
+  });
+
+  // CAT FILTERS
+  const filterDiv = document.getElementById('cat-filters');
+  filterDiv.innerHTML = `<button class="filter-btn active" onclick="filterCat('all', this)">Όλες</button>`;
+  Object.keys(cats).forEach(c => {
+    filterDiv.innerHTML += `<button class="filter-btn" onclick="filterCat('${c}', this)">${categoryIcons[c]||'📋'} ${c}</button>`;
+  });
+
+  let activeFilter = 'all';
+  let activeTab = 'all';
+
+  function filterCat(cat, btn) {
+    activeFilter = cat;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderRows();
+  }
+
+  function switchTab(tab, btn) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('table-' + tab).classList.add('active');
+    renderRows();
+  }
+
+  function renderRows() {
+    let filtered = expenses;
+    if (activeFilter !== 'all') filtered = filtered.filter(e => e.category === activeFilter);
+
+    ['all', 'pending', 'paid', 'locked'].forEach(tab => {
+      let list = filtered;
+      if (tab === 'pending') list = filtered.filter(e => e.status === 'ΕΚΚΡΕΜΕΙ');
+      if (tab === 'paid') list = filtered.filter(e => e.status === 'ΠΛΗΡΩΜΕΝΟ');
+      if (tab === 'locked') list = filtered.filter(e => e.status === 'ΚΛΕΙΔΩΜΕΝΟ');
+
+      const container = document.getElementById('rows-' + tab);
+      container.innerHTML = list.map(e => {
+        const cls = statusMap[e.status] || 'locked';
+        const badgeLabel = e.status === 'ΕΚΚΡΕΜΕΙ' ? '⚠ ΕΚΚΡΕΜΕΙ' : e.status === 'ΠΛΗΡΩΜΕΝΟ' ? '✓ ΠΛΗΡΩΜΕΝΟ' : '⌛ ΚΛΕΙΔΩΜΕΝΟ';
+        return `
+          <div class="expense-row ${cls}-row">
+            <div class="date-cell">${e.date}</div>
+            <div class="desc-cell"><strong style="font-size:12px;color:var(--gold);font-family:'DM Mono',monospace;letter-spacing:1px">${e.category}</strong><br>${e.invoice}</div>
+            <div class="supplier-cell">${e.supplier}</div>
+            <div class="amount-cell ${cls}">${fmt(e.amount)}</div>
+            <div><span class="badge ${cls}">${badgeLabel}</span></div>
+          </div>`;
+      }).join('');
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--muted);font-family:'DM Mono',monospace;font-size:12px">Δεν βρέθηκαν εγγραφές</div>`;
+      }
+    });
+  }
+
+  renderRows();
+
+  // Date
+  const now = new Date();
+  document.getElementById('current-date').textContent = now.toLocaleDateString('el-GR', {weekday:'long', day:'numeric', month:'long'});
+</script>
+</body>
+</html>
